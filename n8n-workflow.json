@@ -1,0 +1,88 @@
+{
+  "name": "State Machine: Lead Triage & Routing",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "incoming-lead",
+        "options": {}
+      },
+      "name": "Webhook Receiver",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "test-id"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [],
+          "number": [],
+          "string": [
+            {
+              "value1": "={{$json.body.email}}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "name": "Validate Email",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageValues": [
+            {
+              "content": "Extract intent from: {{$json.body.message}}. Output strict JSON with key 'intent' (high, medium, low)."
+            }
+          ]
+        }
+      },
+      "name": "OpenAI Intent Qualifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [700, 200]
+    },
+    {
+      "parameters": {},
+      "name": "CRM Sync",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [950, 200]
+    },
+    {
+      "parameters": {
+        "channel": "dev-alerts",
+        "text": "Malformed Payload Received from Webhook"
+      },
+      "name": "Slack Alert (422 Catcher)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [700, 400]
+    }
+  ],
+  "connections": {
+    "Webhook Receiver": {
+      "main": [
+        [{"node": "Validate Email", "type": "main", "index": 0}]
+      ]
+    },
+    "Validate Email": {
+      "main": [
+        [{"node": "OpenAI Intent Qualifier", "type": "main", "index": 0}],
+        [{"node": "Slack Alert (422 Catcher)", "type": "main", "index": 0}]
+      ]
+    },
+    "OpenAI Intent Qualifier": {
+      "main": [
+        [{"node": "CRM Sync", "type": "main", "index": 0}]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}
