@@ -1,16 +1,25 @@
-# Deterministic State Machine Engine (n8n)
+# n8n Resilient State Machine Architecture
 
-A fault-tolerant n8n workflow export demonstrating how to orchestrate deterministic lead routing across fragile APIs.
+A production-grade n8n architecture demonstrating how to decouple logic, natively handle API rate limits, and globally capture errors.
 
-## Concept
-In visual automation tools, the "happy path" fails when an upstream provider changes their payload schema or when an API times out. This state machine explicitly designs for the failure path.
+## Architecture Structure
 
-## Key Features
-- **Strict Webhook Reception:** Webhooks are treated as untrusted inputs.
-- **Fail-Safe Branching:** Malformed payloads are routed to a Slack alerting channel instead of crashing the workflow.
-- **OpenAI State Qualifier:** The workflow offloads text analysis to an LLM, requesting a strictly formatted JSON output before proceeding to the CRM sync.
+Instead of a single brittle file, this repository is split into a 3-tier enterprise structure:
 
-## Usage
-You can import `n8n-workflow.json` directly into your n8n instance to view the architecture visually.
+1. **`n8n-main-workflow.json`**: The entrypoint (Webhook). It validates the payload immediately. If malformed, it triggers a `Stop And Error` node. If valid, it delegates to a sub-workflow.
+2. **`process-lead-subworkflow.json`**: The complex execution logic (OpenAI qualification and CRM sync). It is configured with n8n's native API resilience:
+   - `retryOnFail`: true
+   - `maxTries`: 3
+   - `waitBetweenTries`: 5000 ms
+3. **`error-catcher-workflow.json`**: Contains the **Error Trigger** node. Any failure in the main flow (payload validation, OOM, timeout) gets routed here globally, extracting the error context and sending a Slack alert.
 
-*Engineered by Fathan Faqih Ali.*
+## How to Deploy
+
+1. Open your n8n instance.
+2. Import **`error-catcher-workflow.json`** and save it. (Take note of its ID or Name).
+3. Import **`process-lead-subworkflow.json`** and save it. (Take note of its ID or Name).
+4. Import **`n8n-main-workflow.json`**.
+5. Inside the Main Workflow:
+   - Double click the **Execute Sub-workflow** node and select the `process-lead-subworkflow`.
+   - Go to Workflow Settings (the gear icon), find **Error Workflow**, and select your `error-catcher-workflow`.
+6. Save and activate the Main Workflow!
